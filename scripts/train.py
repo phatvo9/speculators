@@ -90,7 +90,11 @@ def setup_dataloader(
 
 
 def create_transformer_layer_config(
-    verifier_name_or_path: str, num_layers: int, draft_arch: str = "llama"
+    verifier_name_or_path: str,
+    num_layers: int,
+    draft_arch: str = "llama",
+    draft_intermediate_size: int | None = None,
+    draft_num_attention_heads: int | None = None,
 ) -> PretrainedConfig:
     if draft_arch not in DRAFT_ARCH_CONFIGS:
         raise ValueError(
@@ -116,9 +120,10 @@ def create_transformer_layer_config(
     return config_class(
         vocab_size=verifier_config.vocab_size,
         hidden_size=verifier_config.hidden_size,
-        intermediate_size=verifier_config.intermediate_size,
+        intermediate_size=draft_intermediate_size or verifier_config.intermediate_size,
         num_hidden_layers=num_layers,
-        num_attention_heads=verifier_config.num_attention_heads,
+        num_attention_heads=draft_num_attention_heads
+        or verifier_config.num_attention_heads,
         num_key_value_heads=verifier_config.num_key_value_heads,
         hidden_act=verifier_config.hidden_act,
         max_position_embeddings=verifier_config.max_position_embeddings,
@@ -223,7 +228,11 @@ def main(args: argparse.Namespace):
 
     # Setup speculator config
     transformer_layer_config = create_transformer_layer_config(
-        args.verifier_name_or_path, args.num_layers, draft_arch=args.draft_arch
+        args.verifier_name_or_path,
+        args.num_layers,
+        draft_arch=args.draft_arch,
+        draft_intermediate_size=args.draft_intermediate_size,
+        draft_num_attention_heads=args.draft_num_attention_heads,
     )
 
     if args.speculator_type not in SpeculatorModel.registry:
@@ -443,6 +452,22 @@ def parse_args():
         choices=list(DRAFT_ARCH_CONFIGS.keys()),
         help="Architecture for draft decoder layers. Defaults to 'llama'. "
         "Note: only 'llama' is currently supported in vLLM for inference.",
+    )
+    parser.add_argument(
+        "--draft-intermediate-size",
+        type=int,
+        default=None,
+        help="Override intermediate_size for the draft model's FFN. Required for MoE "
+        "verifiers where intermediate_size is per-expert and too small for a dense "
+        "drafter. (Default: use verifier's intermediate_size)",
+    )
+    parser.add_argument(
+        "--draft-num-attention-heads",
+        type=int,
+        default=None,
+        help="Override num_attention_heads for the draft model. Required when the "
+        "verifier's num_attention_heads * head_dim != hidden_size (e.g., MiniMax M2). "
+        "(Default: use verifier's num_attention_heads)",
     )
     parser.add_argument(
         "--target-layer-ids",

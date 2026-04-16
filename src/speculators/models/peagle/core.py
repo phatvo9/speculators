@@ -2,9 +2,11 @@
 
 from typing import ClassVar
 
+import warnings
+
 import torch
 from torch.nn.attention.flex_attention import create_block_mask
-from transformers import PretrainedConfig
+from transformers import AutoConfig, PretrainedConfig
 
 from speculators.config import SpeculatorsConfig, VerifierConfig
 from speculators.model import SpeculatorModel
@@ -405,10 +407,25 @@ class PEagleDraftModel(Eagle3DraftModel):
         Returns:
             Initialized PEagleDraftModel
         """
+        target_layer_ids = kwargs.get("target_layer_ids")
+        if target_layer_ids is None:
+            unmodified_verifier_config = AutoConfig.from_pretrained(
+                kwargs["verifier_name_or_path"]
+            )
+            num_target_layers = unmodified_verifier_config.num_hidden_layers
+            target_layer_ids = [2, num_target_layers // 2, num_target_layers - 3]
+            warnings.warn(
+                "--target-layer-ids is not explicitly set. Setting target "
+                f"layers to {target_layer_ids}. If custom target layers were used "
+                "when launching vllm datagen, please set them explicitly.",
+                stacklevel=2,
+            )
+
         config = PEagleSpeculatorConfig(
             transformer_layer_config=verifier_config,
             draft_vocab_size=kwargs["draft_vocab_size"],
             norm_before_residual=kwargs.get("norm_before_residual", False),
+            eagle_aux_hidden_state_layer_ids=target_layer_ids,
             para_depths=kwargs.get("para_depths", 8),
             down_sample_ratio=kwargs.get("down_sample_ratio", 0.7),
             down_sample_ratio_min=kwargs.get("down_sample_ratio_min", 0.2),

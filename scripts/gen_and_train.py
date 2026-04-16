@@ -143,6 +143,9 @@ class TrainArgs(NamedTuple):
     down_sample_ratio_min: float | _NS = _NOTSET
     max_seq_len: int | _NS = _NOTSET
     ptd_token_id: int | _NS = _NOTSET
+    # Draft model architecture overrides (for MoE/non-standard verifiers)
+    draft_intermediate_size: int | _NS = _NOTSET
+    draft_num_attention_heads: int | _NS = _NOTSET
 
 
 ### END OF SCRIPT ARGUMENTS ###
