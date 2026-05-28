@@ -1,0 +1,44 @@
+{
+  "experiment": "simple-train",
+  "model": "MiniMaxAI/MiniMax-M2.7",
+  "drafter_type": "peagle",
+  "version": "v2",
+  "change": "4 decoder layers (up from 1 in v1), matching Amazon P-EAGLE architecture",
+
+  "drafter_config": {
+    "draft_arch": "llama",
+    "num_layers": 4,
+    "hidden_size": 3072,
+    "intermediate_size": 8192,
+    "num_attention_heads": 24,
+    "num_key_value_heads": 8,
+    "head_dim": 128,
+    "draft_vocab_size": 200064
+  },
+
+  "peagle_config": {
+    "para_depths": 8,
+    "down_sample_ratio": 0.7,
+    "down_sample_ratio_min": 0.2,
+    "ptd_token_id": 200063,
+    "max_seq_len": 4096,
+    "prediction_loss_weight": 1.0
+  },
+
+  "training_config": {
+    "lr": 6e-4,
+    "epochs": 12,
+    "total_seq_len": 4096,
+    "scheduler_type": "cosine",
+    "scheduler_warmup_steps": 3000,
+    "scheduler_total_steps": 240000,
+    "noise_std": 0.05,
+    "num_gpus": 1
+  },
+
+  "data_config": {
+    "total_samples": 68139,
+    "sources": ["50k ultrachat", "18k synthesis"],
+    "eval_ratio": "5%"
+  }
+}

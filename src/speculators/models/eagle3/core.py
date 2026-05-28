@@ -306,7 +306,9 @@ class Eagle3DraftModel(SpeculatorModel):
         verifier_config = self.config.speculators_config.verifier
         if verifier_config.name_or_path is None:
             raise ValueError("VerifierConfig `name_or_path` value is required.")
-        verifier_model_config = AutoConfig.from_pretrained(verifier_config.name_or_path)
+        verifier_model_config = AutoConfig.from_pretrained(
+            verifier_config.name_or_path, trust_remote_code=True
+        )
 
         # For multimodal models (Qwen3VL, etc.), extract text_config
         if hasattr(verifier_model_config, "text_config"):
@@ -551,7 +553,7 @@ class Eagle3DraftModel(SpeculatorModel):
         target_layer_ids = kwargs.get("target_layer_ids")
         if target_layer_ids is None:
             unmodified_verifier_config = AutoConfig.from_pretrained(
-                kwargs["verifier_name_or_path"]
+                kwargs["verifier_name_or_path"], trust_remote_code=True
             )
             num_target_layers = unmodified_verifier_config.num_hidden_layers
             target_layer_ids = [2, num_target_layers // 2, num_target_layers - 3]

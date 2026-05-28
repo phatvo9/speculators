@@ -1,0 +1,32 @@
+{
+  "experiment": "simple-train",
+  "model": "MiniMaxAI/MiniMax-M2.7",
+  "drafter_type": "peagle",
+  "version": "v2-1",
+  "base_checkpoint": "v2 epoch 4 (val_acc=36.3%)",
+  "change": "More data (100k: 50k ultrachat + 50k perfectblend), resume from v2 best",
+
+  "drafter_config": {
+    "num_layers": 4,
+    "hidden_size": 3072,
+    "intermediate_size": 8192,
+    "num_attention_heads": 24,
+    "para_depths": 8,
+    "ptd_token_id": 200063
+  },
+
+  "training_config": {
+    "lr": 6e-4,
+    "epochs": 12,
+    "total_seq_len": 12288,
+    "scheduler_type": "cosine",
+    "eval_interval_steps": 1000,
+    "noise_std": 0.05
+  },
+
+  "data_config": {
+    "total_samples": "~100k",
+    "sources": ["50k ultrachat (reused from v1)", "50k perfectblend (new)"],
+    "eval_ratio": "5%"
+  }
+}

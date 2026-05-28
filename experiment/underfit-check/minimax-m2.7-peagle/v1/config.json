@@ -1,0 +1,56 @@
+{
+  "experiment": "underfit-check",
+  "model": "MiniMaxAI/MiniMax-M2.7",
+  "drafter_type": "peagle",
+  "version": "v1",
+  "purpose": "Verify P-EAGLE drafter architecture can fit MiniMax-M2.7 hidden states (overfit on small data)",
+
+  "drafter_config": {
+    "draft_arch": "llama",
+    "num_layers": 1,
+    "hidden_size": 3072,
+    "intermediate_size": 8192,
+    "num_attention_heads": 24,
+    "num_key_value_heads": 8,
+    "head_dim": 128,
+    "draft_vocab_size": 200064,
+    "eagle_aux_hidden_state_layer_ids": [2, 31, 59]
+  },
+
+  "peagle_config": {
+    "para_depths": 4,
+    "down_sample_ratio": 0.7,
+    "down_sample_ratio_min": 0.2,
+    "ptd_token_id": 200063,
+    "max_seq_len": 2048,
+    "prediction_loss_weight": 1.0
+  },
+
+  "training_config": {
+    "lr": 5e-5,
+    "epochs": 10,
+    "total_seq_len": 2048,
+    "norm_before_residual": false,
+    "scheduler_type": "linear",
+    "hidden_states_dtype": "bfloat16",
+    "noise_std": 0.0
+  },
+
+  "data_config": {
+    "train_samples": 200,
+    "eval_samples": 20,
+    "datasets": [
+      "Magpie-Align/Magpie-Llama-3.1-Pro-300K-Filtered",
+      "HuggingFaceH4/ultrachat_200k"
+    ],
+    "seq_length": 2048
+  },
+
+  "environment": {
+    "docker_image": "rocm/vllm-dev:vllm-0.19.0-2a69949bd-py3.12-nightlies-gfx950-dcgpu-rocm7.13.0a20260403-20260409-030442",
+    "gpus": "MI355X (gfx950)",
+    "checkpoint_dir": "/data3/phat/experiment/p-eagle/underfit-check/minimax-m2.7-peagle/v1"
+  },
+
+  "pass_criteria": "Train accuracy reaches >80% and loss approaches 0 (model can overfit small data)"
+}

@@ -12,6 +12,7 @@ def create_peagle_mask_mod(
     seq_length: int,
     para_depth: int,
     sample_ids: torch.Tensor | None = None,
+    real_len: int | None = None,
 ):
     """
     Create a flex attention mask modifier for P-EAGLE parallel groups.
@@ -46,6 +47,7 @@ def create_peagle_mask_mod(
 
     assert sample_ids is not None, "sample_ids must be provided"
     sample_ids_repeated = sample_ids.squeeze(0).repeat(para_depth)  # [total_length]
+    _real_len = real_len if real_len is not None else len(all_indices)
 
     def peagle_mask_mod(_b, _h, q_idx, kv_idx):
         """
@@ -55,6 +57,8 @@ def create_peagle_mask_mod(
               not the full sequence. We map them to full indices using
               all_indices.
         """
+        # Mask out padded positions beyond real COD samples
+        is_real = (q_idx < _real_len) & (kv_idx < _real_len)
 
         q_full_idx = all_indices[q_idx]
         kv_full_idx = all_indices[kv_idx]
@@ -99,7 +103,7 @@ def create_peagle_mask_mod(
             (~same_depth) & cross_depth_mask
         )
 
-        return valid_query & valid_key & hierarchical & same_sample & attention_allowed
+        return is_real & valid_query & valid_key & hierarchical & same_sample & attention_allowed
 
     return peagle_mask_mod
 

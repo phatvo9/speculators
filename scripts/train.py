@@ -111,7 +111,9 @@ def create_transformer_layer_config(
         )
 
     config_class = DRAFT_ARCH_CONFIGS[draft_arch]
-    verifier_config = AutoConfig.from_pretrained(verifier_name_or_path)
+    verifier_config = AutoConfig.from_pretrained(
+        verifier_name_or_path, trust_remote_code=True
+    )
 
     # For multimodal models (Qwen3VL, etc.), extract text_config
     if hasattr(verifier_config, "text_config"):
@@ -200,7 +202,9 @@ def parse_vocab_mappings(args: argparse.Namespace):
         "None. Using full verifier vocab"
     )
     # When vocab mapping is not provided, use the full verifier vocab
-    verifier_config = AutoConfig.from_pretrained(args.verifier_name_or_path)
+    verifier_config = AutoConfig.from_pretrained(
+        args.verifier_name_or_path, trust_remote_code=True
+    )
     if hasattr(verifier_config, "text_config"):
         verifier_config = verifier_config.text_config
     return None, None, verifier_config.vocab_size
@@ -271,7 +275,7 @@ def main(args: argparse.Namespace):
             category=DeprecationWarning,
             stacklevel=2,
         )
-        train_files, val_files = split_files(args.data_path, ratio=0.9)
+        train_files, val_files = split_files(args.data_path, ratio=args.train_ratio)
         train_dataset: BaseEagle3Dataset = Eagle3SampleFileDataset(
             file_list=train_files,
             max_len=args.total_seq_len,
@@ -344,6 +348,7 @@ def main(args: argparse.Namespace):
         checkpoint_freq=args.checkpoint_freq,
         save_best=args.save_best,
         hidden_states_dtype=hidden_states_dtype,
+        eval_interval_steps=args.eval_interval_steps,
     )
     trainer = Trainer(draft_model, trainer_config, train_loader, val_loader)
 
@@ -600,6 +605,21 @@ def parse_args():
         action="store_true",
         default=False,
         help="Pointing to checkpoint with lowest validation loss.",
+    )
+
+    parser.add_argument(
+        "--train-ratio",
+        type=float,
+        default=0.95,
+        help="Train/val split ratio for legacy data (default: 0.95 = 95%% train, 5%% val)",
+    )
+
+    parser.add_argument(
+        "--eval-interval-steps",
+        type=int,
+        default=None,
+        help="Run validation every N training steps (mid-epoch eval). "
+        "If not set, eval only runs at end of each epoch.",
     )
 
     # lr scheduler

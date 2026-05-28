@@ -3,21 +3,41 @@
 ## Context
 
 - P-EAGLE (paper: <https://arxiv.org/pdf/2602.01469>) is a parallel speculative decoding method that drafts tokens in parallel rather than autoregressively.
-- The training framework is partially implemented in PR #393: <https://github.com/vllm-project/speculators/pull/393/changes#diff-16235e8a620838f296643d296bb73d55cf6b4fe0aa9ca5f08d7e01f43ec19a41>
 - Codebase: `/root/phat/speculators`, branch `peagle-development`
 - vLLM (already has P-EAGLE inference support): `/root/phat/vllm`
+
+RFC and partially implementation:
+- RFC https://github.com/vllm-project/speculators/issues/292
+- P-EAGLE Phase 1 - COD sampling, model, config, and loss utilities https://github.com/vllm-project/speculators/pull/327
+- The training framework is partially implemented in PR #393: <https://github.com/vllm-project/speculators/pull/393/changes#diff-16235e8a620838f296643d296bb73d55cf6b4fe0aa9ca5f08d7e01f43ec19a41>
 
 ## Reference Artifacts
 
 - Working P-EAGLE drafters on HuggingFace: `amazon/Qwen3-Coder-30B-A3B-Instruct-P-EAGLE`, `amazon/gpt-oss-120b-p-eagle` — use these as reference for expected checkpoint structure, config format, and architecture.
 - Paper describes the training objective (parallel draft head training with tree attention).
 
+- Dataset for test training:
+* Magpie-Align/Magpie-Llama-3.1-Pro-300K-Filtered
+* HuggingFaceH4/ultrachat_200k
+You can sample 200 train 50 samples for underfit check.
+Simple train: You can sample 100k (50k each) for train adn 2k (1k each) for eval
+Full Training: 200k (100k each) fro train; 4k (2k each) for eavl.
+
+### Underfit check
+
+Here is the plan:
+
+Let create dummy train/eval to detect if model is underfit -- call underfit check:
+1. Use small dataset: 200 samples for training and 20 samples for eval; epoch 10; lr=5e-5
+2. Train the model with small dataset for long steps like 20-30 epochs. If model get overfit or good fit -- high train acc (ideally reach 100%) and low loss (ideally ~0) which means model passed underfit check => Model arch is complex enough for data.
+
+
 ## Environment
 
-- Docker image: `rocm/vllm-dev` (AMD GPUs / ROCm) 
+- Docker image: `rocm/vllm-dev:vllm-0.19.0-2a69949bd-py3.12-nightlies-gfx950-dcgpu-rocm7.13.0a20260403-20260409-030442` (AMD GPUs / ROCm) 
 - **GPUs**: 0,3,4,6 available (ROCR nodes 1,0,5,6) (AMD Instinct MI355X GPUs)
 - HF/model cache dir: `/data3/phat/.cache/`
-- Checkpoint output dir: `/data3/phat/experiment/p-eagle/`
+- Checkpoint output dir: `/data3/phat/experiment/p-eagle/<what you doing>`/<simple config>/<version>
 
 ## Tasks (in order)
 

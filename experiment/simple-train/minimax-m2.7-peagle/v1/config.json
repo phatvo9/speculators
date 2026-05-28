@@ -1,0 +1,53 @@
+{
+  "experiment": "simple-train",
+  "model": "MiniMaxAI/MiniMax-M2.7",
+  "drafter_type": "peagle",
+  "version": "v1",
+
+  "drafter_config": {
+    "draft_arch": "llama",
+    "num_layers": 1,
+    "hidden_size": 3072,
+    "intermediate_size": 8192,
+    "num_attention_heads": 24,
+    "num_key_value_heads": 8,
+    "head_dim": 128,
+    "draft_vocab_size": 200064,
+    "eagle_aux_hidden_state_layer_ids": [2, 31, 59]
+  },
+
+  "peagle_config": {
+    "para_depths": 4,
+    "down_sample_ratio": 0.7,
+    "down_sample_ratio_min": 0.2,
+    "ptd_token_id": 200063,
+    "max_seq_len": 4096,
+    "prediction_loss_weight": 1.0
+  },
+
+  "training_config": {
+    "lr": 6e-4,
+    "epochs": 8,
+    "total_seq_len": 4096,
+    "norm_before_residual": false,
+    "scheduler_type": "cosine",
+    "hidden_states_dtype": "bfloat16",
+    "noise_std": 0.05,
+    "num_gpus": 3,
+    "note": "Trainer is epoch-based. checkpoint_freq=1 saves every epoch. No step-based checkpoint/eval or gradient accumulation support in current trainer."
+  },
+
+  "data_config": {
+    "train_samples": "~9000 (90% of 10k)",
+    "eval_samples": "~1000 (10% of 10k)",
+    "dataset": "ultrachat",
+    "seq_length": 4096,
+    "layer_ids": [2, 31, 59, 61]
+  },
+
+  "environment": {
+    "docker_image": "rocm/vllm-dev:vllm-0.19.0-2a69949bd-py3.12-nightlies-gfx950-dcgpu-rocm7.13.0a20260403-20260409-030442",
+    "gpus": "3x MI355X (gfx950)",
+    "checkpoint_dir": "/data3/phat/experiment/p-eagle/simple-train/minimax-m2.7-peagle/v1"
+  }
+}

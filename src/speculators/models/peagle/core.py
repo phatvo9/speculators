@@ -207,25 +207,38 @@ class PEagleDraftModel(Eagle3DraftModel):
             all_indices_list.append(encoded_indices)
 
         all_indices = torch.cat(all_indices_list, dim=0)  # [total_sampled_length]
+        real_len = len(all_indices)
 
-        layer_input = layer_input[:, all_indices, :]
-        position_ids = position_ids[:, all_indices]
+        # Pad to single fixed size to prevent torch.compile retracing on ROCm
+        # Each retrace leaks ~27GB GPU memory. Single fixed size = one compile only.
+        padded_len = seq_length * para_depth  # max possible COD output
+        if real_len < padded_len:
+            pad_indices = torch.zeros(
+                padded_len - real_len, dtype=all_indices.dtype, device=device
+            )
+            all_indices_padded = torch.cat([all_indices, pad_indices], dim=0)
+        else:
+            all_indices_padded = all_indices
+
+        layer_input = layer_input[:, all_indices_padded, :]
+        position_ids = position_ids[:, all_indices_padded]
 
         position_embeddings = self.rotary_emb(layer_input, position_ids)
 
         mask_mod = create_peagle_mask_mod(
-            all_indices=all_indices,
+            all_indices=all_indices_padded,
             seq_length=seq_length,
             para_depth=para_depth,
             sample_ids=sample_ids,
+            real_len=real_len,
         )
 
         attention_mask = create_block_mask(  # type: ignore[assignment]
             mask_mod,
             B=None,
             H=None,
-            Q_LEN=len(all_indices),
-            KV_LEN=len(all_indices),
+            Q_LEN=padded_len,
+            KV_LEN=padded_len,
             device=device,
         )
 
@@ -256,6 +269,8 @@ class PEagleDraftModel(Eagle3DraftModel):
                 else layer_outputs[0]
             )
 
+        # Slice to real (non-padded) positions before loss computation
+        hidden_states_tensor = hidden_states_tensor[:, :real_len, :]
         logits = self.lm_head(self.norm(hidden_states_tensor))
 
         assert verifier_last_hidden_states is not None, (
@@ -267,7 +282,7 @@ class PEagleDraftModel(Eagle3DraftModel):
             )
 
         targets_full = targets.repeat(1, para_depth, 1)
-        targets = targets_full[:, all_indices, :]
+        targets = targets_full[:, all_indices[:real_len], :]
 
         # Use per-depth normalization, each depth should contribute equally to gradient
         with torch.no_grad():
@@ -410,7 +425,7 @@ class PEagleDraftModel(Eagle3DraftModel):
         target_layer_ids = kwargs.get("target_layer_ids")
         if target_layer_ids is None:
             unmodified_verifier_config = AutoConfig.from_pretrained(
-                kwargs["verifier_name_or_path"]
+                kwargs["verifier_name_or_path"], trust_remote_code=True
             )
             num_target_layers = unmodified_verifier_config.num_hidden_layers
             target_layer_ids = [2, num_target_layers // 2, num_target_layers - 3]

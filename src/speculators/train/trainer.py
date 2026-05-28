@@ -46,6 +46,7 @@ class TrainerConfig(NamedTuple):
     checkpoint_freq: int = 1
     save_best: bool = False
     hidden_states_dtype: torch.dtype = torch.bfloat16
+    eval_interval_steps: int | None = None
 
 
 class Trainer:
@@ -90,6 +91,8 @@ class Trainer:
             self.current_epoch = 0
         self.global_step = 0
         self.best_val_loss = float("inf")
+        self._step_start_time = None
+        self._steps_since_log = 0
 
     def setup_model(self):
         # Verify model is compatible with training infrastructure
@@ -246,6 +249,11 @@ class Trainer:
                 **gpu_batch, **self.config.train_call_kwargs
             )
 
+            # Skip empty/NaN batches
+            if loss.item() == 0.0 or torch.isnan(loss):
+                self.global_step += 1
+                continue
+
             self.opt.zero_grad()
             loss.backward()
             torch.nn.utils.clip_grad_norm_(self.model.parameters(), 1.0)
@@ -275,19 +283,52 @@ class Trainer:
                 if not k.startswith("accuracy_depth_")
             }
 
+            import time as _time
+
+            now = _time.time()
+            if self._step_start_time is None:
+                self._step_start_time = now
+            iter_time = now - self._step_start_time
+            self._step_start_time = now
+
+            # Tensorboard logging
             metric_logger.info(
                 {"train": base_metrics, "epoch": epoch, "lr": current_lr},
                 extra={"step": self.global_step},
             )
 
-            if depth_metrics and self.local_rank == 0:
-                depth_items = sorted(depth_metrics.items())
-                depth_str = ", ".join(
-                    f"d{k.split('_')[-1]}:{v:.3f}" for k, v in depth_items
+            # Console: one line per step
+            if self.local_rank == 0:
+                depth_str = ""
+                if depth_metrics:
+                    depth_items = sorted(depth_metrics.items())
+                    depth_str = " [" + ", ".join(
+                        f"d{k.split('_')[-1]}:{v:.3f}" for k, v in depth_items
+                    ) + "]"
+
+                root_logger.info(
+                    f"step {self.global_step} | "
+                    f"loss={base_metrics.get('loss', 0):.3f} "
+                    f"acc={base_metrics.get('accuracy', 0):.3f} "
+                    f"lr={current_lr:.2e} "
+                    f"iter={iter_time:.2f}s "
+                    f"epoch={epoch}"
+                    f"{depth_str}"
                 )
-                root_logger.info(f"    Depth accuracy: [{depth_str}]")
 
             self.global_step += 1
+
+            # Mid-epoch eval
+            if (
+                self.config.eval_interval_steps is not None
+                and self.global_step % self.config.eval_interval_steps == 0
+                and self.val_loader is not None
+            ):
+                root_logger.info(
+                    f"Mid-epoch eval at step {self.global_step}"
+                )
+                val_metrics = self.val_epoch(epoch)
+                self.model.train()  # back to training mode
 
     @torch.no_grad()
     def val_epoch(self, epoch: int) -> dict[str, float] | None:

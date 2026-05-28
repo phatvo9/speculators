@@ -61,7 +61,7 @@ class PEagleSpeculatorConfig(Eagle3SpeculatorConfig):
         default=2048,
         description="Maximum sequence length for attention mask construction",
         ge=128,
-        le=8192,
+        le=131072,
     )
 
     # Override Eagle3 default: P-EAGLE requires trainable embeddings
